@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -1174,7 +1175,7 @@ fun DayMainScreen(
                                 val layoutInfo = listState.layoutInfo
                                 val firstVisible = layoutInfo.visibleItemsInfo.firstOrNull()?.index ?: 0
                                 val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-                                val viewportPx = layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset
+                                val viewportPx = (layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset).toInt()
 
                                 // Auto-scroll when the dragged row reaches the viewport edge so it
                                 // never gets stuck floating at the top/bottom of a long list.
