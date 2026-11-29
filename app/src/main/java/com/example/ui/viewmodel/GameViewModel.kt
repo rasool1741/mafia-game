@@ -560,7 +560,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
-        val isDoubleShotActiveForShooter = if (q != null && (activeRoleId == "godfather" || q.isInherited)) {
+        val isDoubleShotActiveForShooter = if (q != null && activeRoleId == "godfather" && !q.isInherited) {
             val config = gameConfig.value ?: GameConfigEntity()
             val hist = config.getHistory()
             val pts = players.value

@@ -805,7 +805,8 @@ fun DayMainScreen(
     val rolesHidden by viewModel.rolesHidden.collectAsState()
     val namesHidden by viewModel.namesHidden.collectAsState()
     val scope = rememberCoroutineScope()
-
+    val listState = rememberLazyListState()
+    
     var draggingPlayerId by remember { mutableStateOf<String?>(null) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
     var localList by remember { mutableStateOf<List<PlayerEntity>>(emptyList()) }
@@ -973,6 +974,7 @@ fun DayMainScreen(
 
             // Players List
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(12.dp),
@@ -1169,6 +1171,31 @@ fun DayMainScreen(
                             if (draggingPlayerId == player.id) {
                                 dragOffsetY += deltaY
                                 val idx = localList.indexOfFirst { it.id == player.id }
+                                val layoutInfo = listState.layoutInfo
+                                val firstVisible = layoutInfo.visibleItemsInfo.firstOrNull()?.index ?: 0
+                                val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                                val viewportPx = layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset
+
+                                // Auto-scroll when the dragged row reaches the viewport edge so it
+                                // never gets stuck floating at the top/bottom of a long list.
+                                if (dragOffsetY < -slotHeightPx * 0.5f && idx > 0 && idx <= firstVisible + 1) {
+                                    scope.launch {
+                                        listState.animateScrollToItem(
+                                            index = (firstVisible - 1).coerceAtLeast(0),
+                                            scrollOffset = 0
+                                        )
+                                    }
+                                } else if (dragOffsetY > slotHeightPx * 0.5f && idx != -1 &&
+                                    idx < localList.size - 1 && idx >= lastVisible - 1
+                                ) {
+                                    scope.launch {
+                                        listState.animateScrollToItem(
+                                            index = (lastVisible + 1).coerceAtMost(localList.size - 1),
+                                            scrollOffset = viewportPx
+                                        )
+                                    }
+                                }
+
                                 if (dragOffsetY > slotHeightPx && idx != -1 && idx < localList.size - 1) {
                                     // Move Down
                                     val mutable = localList.toMutableList()
@@ -2896,7 +2923,8 @@ fun generateReportsText(history: List<com.example.data.model.NightReportRecord>,
                 val targetName = if (act.targetId == "performed") "تمام گورها" else (targetP?.name ?: "هیچ‌کدام")
                 
                 val actDesc = translateActionToPersian(act.action)
-                sb.append("  - [${roleName}] (${actorName}) -> ${actDesc} [${targetName}]\n")
+                val inheritedTag = if (act.isInherited) " (ارثی)" else ""
+                sb.append("  - ${actorName} (نقش: ${roleName}) → اکت: ${actDesc}${inheritedTag} | هدف: ${targetName}\n")
             }
         }
         sb.append("\n")
