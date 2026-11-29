@@ -1,0 +1,6 @@
+{
+  "name": "Mafia Game Master",
+  "description": "A professional and modern Mafia/Werewolf game master application with custom roles, step-by-step night queue, full persistence, circular timers, haptics, and responsive layout for mobile and tablet.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
