@@ -33,13 +33,13 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Download Gradle 9.3.0
+      - name: Download Gradle 9.3.1
         run: |
-          curl -L -o gradle.zip https://services.gradle.org/distributions/gradle-9.3.0-bin.zip
+          curl -L -o gradle.zip https://services.gradle.org/distributions/gradle-9.3.1-bin.zip
           unzip -q gradle.zip
 
       - name: Build debug APK
-        run: ./gradle-9.3.0/bin/gradle assembleDebug --no-daemon --stacktrace
+        run: ./gradle-9.3.1/bin/gradle assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
