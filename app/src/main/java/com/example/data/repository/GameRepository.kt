@@ -579,8 +579,9 @@ class GameRepository(private val dao: GameDao) {
                 }
                 var historicNightsSpent = 0
                 config.getHistory().forEach { record ->
+                    // BUGFIX: An inherited mafia shot must not consume the player's own role ability limit.
                     val executedActionInThisNight = record.actions.any { recordAct ->
-                        recordAct.playerId == act.playerId && recordAct.targetId != "skip"
+                        recordAct.playerId == act.playerId && !recordAct.isInherited && recordAct.targetId != "skip"
                     }
                     if (executedActionInThisNight) {
                         historicNightsSpent++
@@ -1045,10 +1046,12 @@ class GameRepository(private val dao: GameDao) {
                 val targetTeam = target.team
                 val targetRoleObj = roles.find { it.id == targetRoleId }
 
+                // BUGFIX: Sherlock takes a new identity; reset the flag so the newly acquired
+                // role's own limited ability can still be used normally.
                 val updatedSherlock = sherlock.copy(
                     roleId = targetRoleId,
                     team = targetTeam,
-                    abilityUsed = true
+                    abilityUsed = false
                 )
                 dao.insertPlayer(updatedSherlock)
                 playersMap[sherlock.id] = updatedSherlock

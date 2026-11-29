@@ -219,16 +219,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private var timerJob2: Job? = null
     private var timerJob3: Job? = null
 
-    init {
-        // Automatically sync timer durations when custom settings change
-        viewModelScope.launch {
-            gameConfig.collectLatest { config ->
-                _timer1.update { it.copy(valSeconds = config.turnTimerDuration, origSeconds = config.turnTimerDuration) }
-                _timer2.update { it.copy(valSeconds = config.challengeTimerDuration, origSeconds = config.challengeTimerDuration) }
-                _timer3.update { it.copy(valSeconds = config.customTimerDuration, origSeconds = config.customTimerDuration) }
-            }
-        }
-    }
+    // BUGFIX: Removed the gameConfig collector that reset active timers on every config
+    // change (e.g. after each night). Timer durations are set only by updateTimerSettings()
+    // and preserved between nights; resetGame() is the only explicit reset point.
 
     // --- Player actions ---
     fun addPlayer(name: String) = viewModelScope.launch(Dispatchers.IO) {

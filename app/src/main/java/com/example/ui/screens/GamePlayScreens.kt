@@ -831,11 +831,16 @@ fun DayMainScreen(
         }
     }
 
-    LaunchedEffect(isUpdatingDb) {
-        if (isUpdatingDb) {
-            kotlinx.coroutines.delay(1000L)
+    // BUGFIX: do not force localList from Room on a fixed 1s delay. That overwrote the
+    // user's local ordering mid-drag and caused visible jumps. Only release the guard
+    // once Room has actually emitted a list matching our local order.
+    LaunchedEffect(isUpdatingDb, sortedPlayers) {
+        if (!isUpdatingDb) return@LaunchedEffect
+        val sortedIds = sortedPlayers.map { it.id }
+        val localIds = localList.map { it.id }
+        if (sortedIds == localIds || draggingPlayerId == null) {
             isUpdatingDb = false
-            localList = sortedPlayers
+            if (draggingPlayerId == null) localList = sortedPlayers
         }
     }
 
@@ -1132,26 +1137,25 @@ fun DayMainScreen(
                             val activeList = displayedPlayers
                             val idx = activeList.indexOfFirst { it.id == player.id }
                             if (idx > 0) {
-                                isUpdatingDb = true
                                 val mutable = activeList.toMutableList()
                                 val tmp = mutable[idx]
                                 mutable[idx] = mutable[idx - 1]
                                 mutable[idx - 1] = tmp
                                 localList = mutable
-                                viewModel.updatePlayersOrder(mutable)
+                                // BUGFIX: defer DB write to onStopDrag so Room does not
+                                // fight the locally animated list mid-drag.
                             }
                         },
                         onMoveDown = {
                             val activeList = displayedPlayers
                             val idx = activeList.indexOfFirst { it.id == player.id }
                             if (idx != -1 && idx < activeList.size - 1) {
-                                isUpdatingDb = true
                                 val mutable = activeList.toMutableList()
                                 val tmp = mutable[idx]
                                 mutable[idx] = mutable[idx + 1]
                                 mutable[idx + 1] = tmp
                                 localList = mutable
-                                viewModel.updatePlayersOrder(mutable)
+                                // BUGFIX: defer DB write to onStopDrag as above.
                             }
                         },
                         onVibrate = { viewModel.vibrate(10) },
@@ -2005,7 +2009,8 @@ fun VoteScreen(
 
                 Button(
                     onClick = {
-                        viewModel.resetDrawnCardsCounter()
+                        // BUGFIX: Do not clear drawnCardIdsInCycle here; cards must stay unique
+                        // across nights. Reset only on an explicit game reset.
                         showLastMoveCardModal = true
                     },
                     modifier = Modifier
