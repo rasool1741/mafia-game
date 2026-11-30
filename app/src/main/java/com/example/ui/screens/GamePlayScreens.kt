@@ -3165,7 +3165,10 @@ fun NightActionScreen(
     val p = viewModel.players.value.find { it.id == q?.playerId }
     val received = q?.isReceivedAction == true
     val recRole = q?.receivedRoleId?.let { id -> findRoleById(viewModel.roles.value, id) }
-    val activeRoleId = if (q?.isReceivedAction == true) q.receivedRoleId else q?.roleId
+    // Inherited shot = plain Kill for every receiver role, including kingKiller.
+    val activeRoleId = if (q?.isInherited == true) "godfather"
+                       else if (q?.isReceivedAction == true) q.receivedRoleId
+                       else q?.roleId
 
     val lockingAction = remember(config.nightActionsJson, p) {
         val actions = config.getNightActions()
@@ -4065,7 +4068,7 @@ fun NightActionScreen(
                     }
 
                     items(allAlive) { player ->
-                        val isDoubleShot = if (q != null && (activeRoleId == "godfather" || q.isInherited)) {
+                        val isDoubleShot = if (q != null && activeRoleId == "godfather" && !q.isInherited) {
                             val config = viewModel.gameConfig.value ?: GameConfigEntity()
                             val hist = config.getHistory()
                             val pts = viewModel.players.value

@@ -553,7 +553,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        val activeRoleId = if (q != null && q.isReceivedAction) q.receivedRoleId else q?.roleId
+        // An inherited shot is always a plain Kill shot, no matter which role
+        // received it (kingKiller, hallaj, ...). Never use the receiver's action
+        // definition for target selection in that case.
+        val activeRoleId = if (q != null && q.isInherited) "godfather"
+                           else if (q != null && q.isReceivedAction) q.receivedRoleId
+                           else q?.roleId
         
         // Investigator, Ocean, Nostradamus cannot select themselves
         if ((activeRoleId in listOf("investigator", "ocean", "nostradamus")) && targetId != null && targetId != "skip" && targetId == q?.playerId) {
@@ -660,7 +665,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             } else if (target != null) {
                 val r = roles.value.find { it.id == q.roleId }
                 var action = if (q.isInherited) "Kill" else (q.isReceivedAction?.let { q.receivedRoleId?.let { id -> roles.value.find { it.id == id }?.action } } ?: r?.action ?: "Kill")
-                val activeRoleId = if (q.isReceivedAction) q.receivedRoleId else q.roleId
+                // Inherited shot stays a plain Kill for all receiver roles.
+                val activeRoleId = if (q.isInherited) "godfather"
+                                   else if (q.isReceivedAction) q.receivedRoleId
+                                   else q.roleId
                 if (activeRoleId == "hashash") {
                     action = _hashashActionMode.value
                 }
