@@ -1134,7 +1134,7 @@ fun DayMainScreen(
                         namesHidden = namesHidden,
                         isGrayedOut = isGrayedOut,
                         statusSuffix = statusSuffix,
-                        onEliminate = { viewModel.eliminatePlayer(player.id) },
+                        onEliminate = { viewModel.eliminatePlayer(player.id, isVoteElimination = config.currentPhase == "day") },
                         onEdit = { editingPlayerNameModel = player },
                         onRestore = { viewModel.restorePlayer(player.id) },
                         hasGun = hasGun,
@@ -1507,7 +1507,7 @@ fun DayMainScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        viewModel.eliminatePlayer(p.id)
+                        viewModel.eliminatePlayer(p.id, isVoteElimination = config.currentPhase == "day")
                         showEliminateConfirmDialog = null
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = CrimsonRed)

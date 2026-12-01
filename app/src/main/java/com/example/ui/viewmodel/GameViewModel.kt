@@ -244,8 +244,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         repository.deletePlayer(playerId)
     }
 
-    fun eliminatePlayer(playerId: String) = viewModelScope.launch(Dispatchers.IO) {
-        repository.eliminatePlayer(playerId)
+    fun eliminatePlayer(playerId: String, isVoteElimination: Boolean = false) = viewModelScope.launch(Dispatchers.IO) {
+        repository.eliminatePlayer(playerId, isVoteElimination)
         vibrate(60)
     }
 
