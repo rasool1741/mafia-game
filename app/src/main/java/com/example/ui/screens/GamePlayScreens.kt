@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.input.ImeAction
 import com.example.data.model.CustomRoleEntity
+import com.example.data.model.DefaultLastMoveCards
 import com.example.data.model.PlayerEntity
 import com.example.data.model.GameConfigEntity
 import com.example.ui.theme.*
@@ -1958,21 +1959,16 @@ fun VoteScreen(
 
     val coroutineScope = rememberCoroutineScope()
     var isDiceRolling by remember { mutableStateOf(false) }
-    val allCards = remember(config) {
-        val defaultList = listOf(
-            com.example.data.model.LastMoveCard("l1", "تابلو", "یک نفر را انتخاب کن. آن شخص باید نقشش را بلند اعلام کند.", false),
-            com.example.data.model.LastMoveCard("l2", "سرشماری", "گرداننده تعداد نفرات مافیا، شهروندان و مستقل‌های درون بازی را اعلام می‌کند.", false),
-            com.example.data.model.LastMoveCard("l3", "افشای هویت", "نقش خود را بلند اعلام کن.", false),
-            com.example.data.model.LastMoveCard("l4", "بودن یا نبودن", "یک شخصیت را به دلخواه نام ببر. اگر در بازی باشد گرداننده جواب مثبت می‌دهد.", false),
-            com.example.data.model.LastMoveCard("l5", "حدس آخر", "یک نفر را انتخاب کن و بلند نقشش را حدس بزن. اگر درست باشد به بازی باز می‌گردی.", false),
-            com.example.data.model.LastMoveCard("l6", "فیس آف", "نقشت را به یکی از بازیکنان درون بازی بده و از این به بعد این بازیکن با نقش تو بازی میکنه", false)
-        )
-        defaultList + (config?.getCustomLastMoveCards() ?: emptyList())
+    val selectedScenario by viewModel.lastMoveScenario.collectAsState()
+    val allCards = remember(config, selectedScenario) {
+        DefaultLastMoveCards.deckFor(selectedScenario) +
+            (config?.getCustomLastMoveCards() ?: emptyList())
     }
     var rollingCardPreview by remember { mutableStateOf<com.example.data.model.LastMoveCard?>(null) }
 
     fun rollDiceAndDraw() {
         if (isDiceRolling) return
+        if (allCards.isEmpty()) return
         coroutineScope.launch {
             isDiceRolling = true
             viewModel.dismissDrawnLastMoveCard()
@@ -2287,7 +2283,39 @@ fun VoteScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    if (isDiceRolling) {
+                    Text("سناریو:", color = DimMutedText, fontSize = 11.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Right)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        DefaultLastMoveCards.SCENARIOS.forEach { opt ->
+                            val selected = selectedScenario == opt.id
+                            Text(
+                                text = opt.title,
+                                color = if (selected) DarkBg else BronzeGold,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(if (selected) BronzeGold else DarkSurfaceLevel2)
+                                    .clickable(enabled = !isDiceRolling) {
+                                        viewModel.setLastMoveScenario(opt.id)
+                                        viewModel.dismissDrawnLastMoveCard()
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    if (allCards.isEmpty()) {
+                        Text(
+                            text = "این سناریو کارت حرکت آخر ندارد",
+                            color = DimMutedText,
+                            fontSize = 13.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    } else if (isDiceRolling) {
                         val card = rollingCardPreview
                         if (card != null) {
                             Text(
@@ -2372,7 +2400,7 @@ fun VoteScreen(
                             lineHeight = 22.sp
                         )
 
-                        if (card.title == "فیس آف" || card.id == "l6") {
+                        if (card.id == "lm_face_off" || card.id == "l6" || card.title == "فیس آف") {
                             Spacer(modifier = Modifier.height(16.dp))
                             Button(
                                 onClick = {

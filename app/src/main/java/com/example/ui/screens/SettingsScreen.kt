@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -21,6 +22,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
 import com.example.R
+import com.example.data.model.DefaultLastMoveCards
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.GameViewModel
 
@@ -32,6 +34,7 @@ fun SettingsScreen(
 ) {
     val config by viewModel.gameConfig.collectAsState()
     val rawRoles by viewModel.roles.collectAsState()
+    val lastMoveScenario by viewModel.lastMoveScenario.collectAsState()
 
     var turnVal by remember(config) { mutableFloatStateOf(config.turnTimerDuration.toFloat()) }
     var challengeVal by remember(config) { mutableFloatStateOf(config.challengeTimerDuration.toFloat()) }
@@ -231,6 +234,41 @@ fun SettingsScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("کارت حرکت آخر در رأی‌گیری فعال باشد", color = OffWhiteText, fontSize = 13.sp)
+                    }
+
+                    Text(
+                        text = "دستهٔ کارت‌ها بر اساس سناریو:",
+                        color = BronzeGold,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        DefaultLastMoveCards.SCENARIOS.forEach { opt ->
+                            val selected = lastMoveScenario == opt.id
+                            Text(
+                                text = opt.title,
+                                color = if (selected) DarkBg else BronzeGold,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(if (selected) BronzeGold else DarkSurfaceLevel2)
+                                    .clickable { viewModel.setLastMoveScenario(opt.id) }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                    if (lastMoveScenario == "zodiac") {
+                        Text(
+                            text = "سناریو زودیاک کارت حرکت آخر ندارد.",
+                            color = DimMutedText,
+                            fontSize = 11.sp
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(4.dp))

@@ -328,9 +328,20 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun applyScenarioPreset(scenarioId: String) = viewModelScope.launch(Dispatchers.IO) {
         repository.applyScenarioPreset(scenarioId)
+        setLastMoveScenario(scenarioId)
     }
 
     // --- Settings & Last Move Cards ---
+    private val _lastMoveScenario = MutableStateFlow(
+        prefs.getString("last_move_scenario", "all") ?: "all"
+    )
+    val lastMoveScenario = _lastMoveScenario.asStateFlow()
+
+    fun setLastMoveScenario(scenarioId: String) {
+        prefs.edit().putString("last_move_scenario", scenarioId).apply()
+        _lastMoveScenario.value = scenarioId
+    }
+
     fun addCustomLastMoveCard(title: String, text: String) = viewModelScope.launch(Dispatchers.IO) {
         repository.addCustomLastMoveCard(title, text)
     }
@@ -462,8 +473,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // --- Last Move Cards pulling ---
-    fun drawLastMoveCard() {
-        val all = G_allLastMoveCards()
+    fun drawLastMoveCard(scenarioId: String = lastMoveScenario.value) {
+        val all = DefaultLastMoveCards.deckFor(scenarioId) + gameConfig.value.getCustomLastMoveCards()
         if (all.isEmpty()) return
         val available = all.filter { it.id !in drawnCardIdsInCycle }
         val pool = if (available.isEmpty()) {
@@ -488,17 +499,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         drawnCardIdsInCycle.clear()
     }
 
-    private fun G_allLastMoveCards(): List<LastMoveCard> {
-        val defaultList = listOf(
-            LastMoveCard("l1", "تابلو", "یک نفر را انتخاب کن. آن شخص باید نقشش را بلند اعلام کند.", false),
-            LastMoveCard("l2", "سرشماری", "گرداننده تعداد نفرات مافیا، شهروندان و مستقل‌های درون بازی را اعلام می‌کند.", false),
-            LastMoveCard("l3", "افشای هویت", "نقش خود را بلند اعلام کن.", false),
-            LastMoveCard("l4", "بودن یا نبودن", "یک شخصیت را به دلخواه نام ببر. اگر در بازی باشد گرداننده جواب مثبت می‌دهد.", false),
-            LastMoveCard("l5", "حدس آخر", "یک نفر را انتخاب کن و بلند نقشش را حدس بزن. اگر درست باشد به بازی باز می‌گردی.", false),
-            LastMoveCard("l6", "فیس آف", "نقشت را به یکی از بازیکنان درون بازی بده و از این به بعد این بازیکن با نقش تو بازی میکنه", false)
-        )
-        return defaultList + gameConfig.value.getCustomLastMoveCards()
-    }
 
     fun executeFaceOff(targetPlayerId: String, selectedRoleId: String, onComplete: (String, String) -> Unit) = viewModelScope.launch(Dispatchers.IO) {
         val success = repository.executeFaceOff(targetPlayerId, selectedRoleId)
