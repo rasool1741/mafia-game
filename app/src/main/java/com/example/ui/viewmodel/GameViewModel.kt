@@ -385,7 +385,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun startGameMain(onStarted: () -> Unit) = viewModelScope.launch(Dispatchers.IO) {
         val config = gameConfig.value
-        // (حذف شد) این خط یک نقش کاملاً خالی با id برابر "" را در جدول نقش‌ها درج می‌کرد.
         repository.insertConfig(config.copy(currentPhase = "day", dayNumber = 1, historyJson = "[]", nightActionsJson = "[]"))
         players.value.forEach { p ->
             repository.insertPlayer(p.copy(alive = true, votesJson = "{}", immunityUsed = false, delayedDeath = 0, receivedRole = null, temporaryRoleModified = false, abilityUsed = false))
