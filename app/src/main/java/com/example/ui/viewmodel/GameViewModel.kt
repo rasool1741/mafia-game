@@ -385,7 +385,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun startGameMain(onStarted: () -> Unit) = viewModelScope.launch(Dispatchers.IO) {
         val config = gameConfig.value
-        repository.updateRole(CustomRoleEntity("", "", "", "", "", "", "")) // NOP helper
+        // (حذف شد) این خط یک نقش کاملاً خالی با id برابر "" را در جدول نقش‌ها درج می‌کرد.
         repository.insertConfig(config.copy(currentPhase = "day", dayNumber = 1, historyJson = "[]", nightActionsJson = "[]"))
         players.value.forEach { p ->
             repository.insertPlayer(p.copy(alive = true, votesJson = "{}", immunityUsed = false, delayedDeath = 0, receivedRole = null, temporaryRoleModified = false, abilityUsed = false))
@@ -527,9 +527,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun selectNightTarget(targetId: String?) {
         val currentQueue = buildNightQueue()
         val q = currentQueue.getOrNull(_nightQueueIdx.value)
-        if (q != null) {
+        if (q != null && !q.isInherited) {
             val p = players.value.find { it.id == q.playerId }
-            val r = roles.value.find { it.id == q.roleId }
+            val limitRoleId = if (q.isReceivedAction) (q.receivedRoleId ?: q.roleId) else q.roleId
+            val r = roles.value.find { it.id == limitRoleId }
             if (p != null && r != null && r.limit != "unlimited") {
                 val limit = when (r.limit) {
                     "once_per_game" -> 1
@@ -539,7 +540,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 var spent = 0
                 gameConfig.value?.getHistory()?.forEach { record ->
                     val executedInThisNight = record.actions.any { act ->
-                        act.playerId == p.id && act.targetId != "skip"
+                        act.playerId == p.id &&
+                        act.roleId == q.roleId &&
+                        act.isReceivedAction == (q.isReceivedAction ?: false) &&
+                        act.isInherited == q.isInherited &&
+                        act.targetId != "skip"
                     }
                     if (executedInThisNight) {
                         spent++
@@ -714,14 +719,23 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         _natoGuessedRoleId.value = null
 
         val updatedQueue = buildNightQueue()
-        if (_nightQueueIdx.value < updatedQueue.size - 1) {
-            _nightQueueIdx.value++
-            _selectedNightTargetId.value = null
-            _natoGuessedRoleId.value = null
-        } else {
-            // Process night final resolution in repository!
-            repository.processNightEnd()
-            viewModelScope.launch(Dispatchers.Main) { onComplete() }
+        val nextItem = queue.drop(_nightQueueIdx.value + 1).firstOrNull { old -> updatedQueue.contains(old) }
+        when {
+            nextItem != null -> {
+                _nightQueueIdx.value = updatedQueue.indexOf(nextItem)
+                _selectedNightTargetId.value = null
+                _natoGuessedRoleId.value = null
+            }
+            _nightQueueIdx.value < updatedQueue.size - 1 -> {
+                _nightQueueIdx.value++
+                _selectedNightTargetId.value = null
+                _natoGuessedRoleId.value = null
+            }
+            else -> {
+                // Process night final resolution in repository!
+                repository.processNightEnd()
+                viewModelScope.launch(Dispatchers.Main) { onComplete() }
+            }
         }
     }
 
@@ -826,7 +840,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 val config = gameConfig.value ?: GameConfigEntity()
                 var bulletsSpent = 0
                 config.getHistory().forEach { record ->
-                    val hasBulAct = record.actions.any { act -> act.playerId == p.id && act.roleId == "gunslinger" && act.targetId != "skip" }
+                    val hasBulAct = record.actions.any { act -> act.playerId == p.id && act.roleId == "gunslinger" && !act.isInherited && act.targetId != "skip" }
                     if (hasBulAct) {
                         bulletsSpent++
                     }
@@ -876,7 +890,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 var uses = 0
                 config.getHistory().forEach { record ->
                     val hasUsed = record.actions.any { act ->
-                        act.playerId == p.id && (act.roleId in listOf("nato", "king_killer") || act.action.startsWith("GuessRoleKill") || act.action.startsWith("NatoGuess")) && act.targetId != "skip"
+                        act.playerId == p.id && (act.roleId in listOf("nato", "king_killer") || act.action.startsWith("GuessRoleKill") || act.action.startsWith("NatoGuess")) && !act.isInherited && act.targetId != "skip"
                     }
                     if (hasUsed) uses++
                 }
@@ -1020,6 +1034,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         timerJob2?.cancel()
         timerJob3?.cancel()
 
+        val cfgBeforeReset = gameConfig.value
         repository.resetGame()
 
         _revealIdx.value = 0
@@ -1032,9 +1047,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         _drawnLastMoveCard.value = null
         _pulledCardsCount.value = 0
 
-        _timer1.value = TimerState(30, 30, false)
-        _timer2.value = TimerState(20, 20, false)
-        _timer3.value = TimerState(120, 120, false)
+        val t1 = cfgBeforeReset.turnTimerDuration
+        val t2 = cfgBeforeReset.challengeTimerDuration
+        val t3 = cfgBeforeReset.customTimerDuration
+        _timer1.value = TimerState(t1, t1, false)
+        _timer2.value = TimerState(t2, t2, false)
+        _timer3.value = TimerState(t3, t3, false)
     }
 
     // --- TIMERS INTERACTION ENGINE ---

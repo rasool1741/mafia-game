@@ -380,7 +380,16 @@ class GameRepository(private val dao: GameDao) {
             )
         }
         dao.insertPlayers(players)
-        dao.insertConfig(GameConfigEntity(currentPhase = "setup"))
+        val currentConfig = dao.getConfig() ?: GameConfigEntity()
+        dao.insertConfig(
+            currentConfig.copy(
+                currentPhase = "setup",
+                dayNumber = 1,
+                historyJson = "[]",
+                nightActionsJson = "[]",
+                isWinCancelled = false
+            )
+        )
     }
 
     suspend fun startVotingRound(onSuccess: () -> Unit) {
@@ -408,7 +417,7 @@ class GameRepository(private val dao: GameDao) {
             dao.insertPlayer(p.copy(alive = false))
 
             // Check researcher chain reaction on elimination
-            if (p.roleId == "researcher") {
+            if (p.roleId == "researcher" && (dao.getConfig() ?: GameConfigEntity()).isChainReactionActive) {
                 val config = dao.getConfig() ?: GameConfigEntity()
                 val history = config.getHistory()
                 val lastNight = history.lastOrNull()
@@ -708,7 +717,7 @@ class GameRepository(private val dao: GameDao) {
         }
 
         // 1.5. Process Bomber Bomb (Zodiac scenario)
-        val bombActions = resolvedActions.filter {
+        val bombActions = if (!config.isBombActive) emptyList() else resolvedActions.filter {
             (it.roleId == "bomber" || it.action.startsWith("PlantBomb") || it.action == "BombPlant") && it.targetId != "skip"
         }
         bombActions.forEach { bAct ->

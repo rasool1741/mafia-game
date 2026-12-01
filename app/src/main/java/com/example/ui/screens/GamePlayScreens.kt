@@ -1079,7 +1079,8 @@ fun DayMainScreen(
                     
                     val lastRecord = config.getHistory().lastOrNull()
                     val hasCrookAct = config.getHistory().any { record -> record.actions.any { it.action == "RemoveRoleForever" && it.targetId == player.id } }
-                    val isStolen = (player.temporaryRoleModified || hasCrookAct) && !player.roleId.orEmpty().contains("saul", ignoreCase = true) && (roles.any { it.id == "crook" } || hasCrookAct)
+                    val isStolen = hasCrookAct && !player.roleId.orEmpty().contains("saul", ignoreCase = true)
+                    val isRevealedByVote = player.temporaryRoleModified && player.roleId == "jack_sparrow"
                     val isDayOrMorning = config.currentPhase == "day" || config.currentPhase == "morning"
                     val isCurrentNightActive = lastRecord != null && lastRecord.night == config.dayNumber - 1 && isDayOrMorning
 
@@ -1109,6 +1110,7 @@ fun DayMainScreen(
                     val statusSuffix = buildString {
                         if (isSlaughtered) append(" (سلاخی شده)")
                         if (isStolen) append(" (قدرت ربوده شده)")
+                        if (isRevealedByVote) append(" (نقش فاش شد)")
                         if (isWitched) append(" (جادو شده)")
                         if (isNighted) append(" (افسون شده)")
                         if (hasGun) {
@@ -1529,30 +1531,27 @@ fun DayMainScreen(
         val mafiaCount = alivePlayers.count { it.team == "mafia" }
         val citizenCount = alivePlayers.count { it.team == "citizen" }
         val independentCount = alivePlayers.count { it.team == "independent" }
-        val totalCount = alivePlayers.size
 
         var showWinPopup by remember(mafiaCount, citizenCount, independentCount, config.isWinCancelled) { mutableStateOf(true) }
         
         if (showWinPopup) {
-            val isMafiaWin = mafiaCount > 0 && mafiaCount >= citizenCount && independentCount == 0
-            val isCitizenWin = mafiaCount == 0 && independentCount == 0 && citizenCount > 0
-            val isIndependentWin = (independentCount > 0 && totalCount <= 3) || (mafiaCount == 0 && citizenCount == 0 && independentCount > 0)
+            val (winKind, winName) = evaluateWin(players, roles)
             
-            if (isMafiaWin || isCitizenWin || isIndependentWin) {
-                val (titleText, bodyText, popupColor) = when {
-                    isMafiaWin -> Triple(
+            if (winKind != WinKind.NONE) {
+                val (titleText, bodyText, popupColor) = when (winKind) {
+                    WinKind.MAFIA -> Triple(
                         "🔴 برد مافیا",
-                        "تعداد اعضای مافیا بیشتر یا مساوی شهروندان شده و مستقل‌ها از بازی حذف شده‌اند. مافیا پیروز میدان شد!",
+                        "تعداد اعضای مافیا به اندازهٔ همهٔ بازیکنان دیگر رسید. مافیا پیروز میدان شد!",
                         CrimsonRed
                     )
-                    isCitizenWin -> Triple(
+                    WinKind.CITIZEN -> Triple(
                         "🟢 برد شهروندان",
-                        "تمامی اعضای گروه مافیا و اعضای مستقل حذف شدند. شهر با آرامش و عدالت پیروز شد!",
+                        "تمامی اعضای گروه مافیا حذف شدند و شهر با آرامش و عدالت پیروز شد!",
                         EmeraldGreen
                     )
                     else -> Triple(
                         "🟡 برد مستقل",
-                        "شخصیت مستقل بازی موفق شد شرایط پیروزی خود را بازیابی کرده و بازی را فتح کند!",
+                        "شخصیت مستقل ${winName ?: ""} به شرط پیروزی خود رسید و بازی را فتح کرد!",
                         Color(0xFFBAB203)
                     )
                 }
@@ -1568,7 +1567,7 @@ fun DayMainScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = if (isMafiaWin) "💀" else if (isCitizenWin) "🎉" else "👑",
+                                text = when (winKind) { WinKind.MAFIA -> "💀"; WinKind.CITIZEN -> "🎉"; else -> "👑" },
                                 fontSize = 24.sp
                             )
                             Text(
@@ -1596,7 +1595,7 @@ fun DayMainScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = popupColor),
                             shape = RoundedCornerShape(10.dp)
                         ) {
-                            Text("ادامه بازی", color = if (isIndependentWin) Color.Black else Color.White, fontWeight = FontWeight.Bold)
+                            Text("ادامه بازی", color = if (winKind == WinKind.INDEPENDENT) Color.Black else Color.White, fontWeight = FontWeight.Bold)
                         }
                     },
                     dismissButton = {
@@ -2770,6 +2769,36 @@ fun VoteScreen(
     }
 }
 
+// ===== ارزیابی مشترک شرط برد (هم برای پاپ‌آپ روز و هم برای صفحهٔ برد) =====
+enum class WinKind { NONE, MAFIA, CITIZEN, INDEPENDENT }
+
+private val SURVIVOR_INDEPENDENT_ROLES = listOf("johnny", "zodiac", "jack_sparrow")
+
+fun evaluateWin(players: List<PlayerEntity>, roles: List<CustomRoleEntity>): Pair<WinKind, String?> {
+    val alive = players.filter { it.alive }
+    if (alive.isEmpty()) return WinKind.NONE to null
+    val mafia = alive.count { it.team == "mafia" }
+    val citizen = alive.count { it.team == "citizen" }
+    val independents = alive.filter { it.team == "independent" }
+    val survivors = independents.filter { it.roleId in SURVIVOR_INDEPENDENT_ROLES }
+
+    // مستقل بازمانده‌محور (جانی، زودیاک، جک اسپارو) با رسیدن به فینال سه نفره برنده است
+    if (alive.size <= 3 && survivors.isNotEmpty()) {
+        val winner = survivors.first()
+        return WinKind.INDEPENDENT to (findRoleById(roles, winner.roleId)?.name ?: "مستقل")
+    }
+    // مافیا با رسیدن به پریتی (برابری تعداد با همهٔ بازیکنان دیگر) برنده است
+    if (mafia > 0 && mafia >= alive.size - mafia) return WinKind.MAFIA to null
+    // شهروندان فقط وقتی برنده‌اند که مافیا نابود شده و مستقل بازمانده‌محور زنده نمانده باشد
+    if (mafia == 0 && citizen > 0 && survivors.isEmpty()) return WinKind.CITIZEN to null
+    // فقط مستقل‌های غیر بازمانده‌محور (نوستراداموس، شرلوک) باقی مانده‌اند
+    if (mafia == 0 && citizen == 0 && independents.isNotEmpty()) {
+        val winner = independents.first()
+        return WinKind.INDEPENDENT to (findRoleById(roles, winner.roleId)?.name ?: "مستقل")
+    }
+    return WinKind.NONE to null
+}
+
 fun findRoleById(roles: List<CustomRoleEntity>, roleId: String?): CustomRoleEntity? {
     if (roleId == null) return null
     if (roleId == "simple_mafia") {
@@ -2812,7 +2841,10 @@ fun getPlayerActionsCount(config: GameConfigEntity, playerId: String, limitType:
     var spent = 0
     config.getHistory().forEach { record ->
         val executedInThisNight = record.actions.any { act ->
-            act.playerId == playerId && act.targetId != "skip"
+            act.playerId == playerId &&
+            act.targetId != "skip" &&
+            !act.isReceivedAction &&
+            !act.isInherited
         }
         if (executedInThisNight) {
             spent++
@@ -3371,10 +3403,12 @@ fun NightActionScreen(
                     (it.roleId == "shayyad" || it.action in listOf("FakeInquiry", "ShayyadDistort")) && it.targetId != "skip"
                 }
                 val isDistortedByShayyad = shayyadAction != null && (shayyadAction.targetId == targetSelectedId || (p != null && shayyadAction.targetId == p.id))
-                val naturalPositive = targetP?.team == "mafia" && targetP.roleId != "godfather"
+                val godfatherShowsInnocent = viewModel.gameConfig.value?.doesGodfatherShowInnocent ?: true
+                val godfatherHidden = targetP?.roleId == "godfather" && godfatherShowsInnocent
+                val naturalPositive = targetP?.team == "mafia" && !godfatherHidden
                 val isPositive = if (isDistortedByShayyad) !naturalPositive else naturalPositive
 
-                val resultText = if (isPositive) "🔴 مثبت (مافیا)" else "🟢 منفی (شهروند / رئیس مافیا)"
+                val resultText = if (isPositive) "🔴 مثبت (مافیا)" else if (godfatherHidden) "🟢 منفی (رئیس مافیا)" else "🟢 منفی (شهروند)"
                 val distortionNote = if (isDistortedByShayyad) " (⚠️ جعل شده توسط شیاد)" else ""
                 Card(
                     modifier = Modifier
@@ -4553,23 +4587,15 @@ fun WinScreen(
     val players by viewModel.players.collectAsState()
     val roles by viewModel.roles.collectAsState()
 
-    val alive = players.filter { it.alive }
-    val mafiaCount = alive.filter { it.team == "mafia" }.size
-    val citizenCount = alive.filter { it.team == "citizen" }.size
-    val independentCount = alive.filter { it.team == "independent" }.size
-
-    val winStatus = remember(alive) {
-        if (independentCount > 0 && alive.size <= 3) {
-            val ip = alive.find { it.team == "independent" }
-            val r = ip?.let { activeI -> findRoleById(roles, activeI.roleId) }
-            "ind" to (r?.name ?: "مستقل")
-        } else if (mafiaCount > 0 && mafiaCount >= citizenCount && independentCount == 0) {
-            "mafia" to "مافیا"
-        } else if (mafiaCount == 0 && independentCount == 0 && citizenCount > 0) {
-            "citizen" to "شهروندان"
-        } else {
-            "none" to "پایان بازی"
+    val winStatus = remember(players, roles) {
+        val (kind, name) = evaluateWin(players, roles)
+        val key = when (kind) {
+            WinKind.MAFIA -> "mafia"
+            WinKind.CITIZEN -> "citizen"
+            WinKind.INDEPENDENT -> "ind"
+            WinKind.NONE -> "none"
         }
+        key to (name ?: "مستقل")
     }
 
     Column(
