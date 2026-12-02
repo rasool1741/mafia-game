@@ -754,6 +754,16 @@ class GameRepository(private val dao: GameDao) {
             val target = playersMap[att.targetId] ?: return@forEach
             if (!target.alive || killed.contains(target.id)) return@forEach
 
+            // INHERITED SHOT FIX: If the shot is inherited (e.g., Godfather passes to Doctor),
+            // it should be a plain kill without ability transfers, shields, or saves.
+            if (att.isInherited) {
+                val killedTarget = target.copy(alive = false)
+                dao.insertPlayer(killedTarget)
+                playersMap[target.id] = killedTarget
+                killed.add(target.id)
+                messages.add("هدف مرگ شب: ${target.name} کشته شد (شوت ارثی)")
+                return@forEach
+            }
             val targetRoleObj = roles.find { it.id == target.roleId }
             val attacker = playersMap[att.playerId]
             val actualAttackerRole = if (att.isReceivedAction && att.receivedRoleId != null) {
