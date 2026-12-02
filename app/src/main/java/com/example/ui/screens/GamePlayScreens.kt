@@ -1085,7 +1085,7 @@ fun DayMainScreen(
                     val isDayOrMorning = config.currentPhase == "day" || config.currentPhase == "morning"
                     val isCurrentNightActive = lastRecord != null && lastRecord.night == config.dayNumber - 1 && isDayOrMorning
 
-                    val isWitched = isCurrentNightActive && lastRecord?.actions?.any { it.roleId == "wizard" && it.targetId == player.id && it.targetId != "skip" } == true
+                    val isWitched = isCurrentNightActive && lastRecord?.actions?.any { !it.isInherited && it.roleId == "wizard" && it.targetId == player.id && it.targetId != "skip" } == true
                     val isNighted = isCurrentNightActive && lastRecord?.actions?.any { it.roleId == "night_sleep" && it.targetId == player.id && it.targetId != "skip" } == true
                     val gunslingerAct = if (isCurrentNightActive) lastRecord?.actions?.find {
                         (it.action == "GiveBullet" || it.action == "GiveWarBullet" || it.action == "GiveBlankBullet" || it.roleId == "gunslinger") &&
@@ -3233,7 +3233,8 @@ fun NightActionScreen(
     val lockingAction = remember(config.nightActionsJson, p) {
         val actions = config.getNightActions()
         if (p == null) null else actions.find { act ->
-            act.targetId == p.id && act.targetId != "skip" && (
+            // Inherited shot = plain kill, so it never locks the target's ability.
+            !act.isInherited && act.targetId == p.id && act.targetId != "skip" && (
                 act.roleId in listOf("illusionist", "matador", "wizard") ||
                 act.action.lowercase() in listOf("disablecitizenability", "blockability", "block", "disableability", "disable")
             )
@@ -3257,7 +3258,7 @@ fun NightActionScreen(
         if (activeRoleId in listOf("matador", "illusionist")) {
             val lastRecord = config.getHistory().lastOrNull()
             lastRecord?.actions?.find { act ->
-                act.playerId == p?.id && (act.roleId == activeRoleId || act.action in listOf("BlockAbility", "DisableCitizenAbility")) && act.targetId != "skip"
+                !act.isInherited && act.playerId == p?.id && (act.roleId == activeRoleId || act.action in listOf("BlockAbility", "DisableCitizenAbility")) && act.targetId != "skip"
             }?.targetId
         } else null
     }

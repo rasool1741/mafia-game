@@ -566,7 +566,7 @@ class GameRepository(private val dao: GameDao) {
         // 1. Identify Blocks/Locks (Illusionist, Matador, Wizard)
         val blockIndices = mutableMapOf<String, Int>() // targetId to action index
         effActions.forEachIndexed { i, a ->
-            if (a.targetId != "skip" && (a.action in listOf("DisableCitizenAbility", "DisableAbility", "BlockAbility") || a.roleId in listOf("illusionist", "matador", "wizard"))) {
+            if (!a.isInherited && a.targetId != "skip" && (a.action in listOf("DisableCitizenAbility", "DisableAbility", "BlockAbility") || a.roleId in listOf("illusionist", "matador", "wizard"))) {
                 blockIndices[a.targetId] = i
             }
         }

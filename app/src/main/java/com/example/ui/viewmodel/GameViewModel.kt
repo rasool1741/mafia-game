@@ -621,7 +621,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             val config = gameConfig.value ?: GameConfigEntity()
             val currentNightActions = if (_inMemoryNightActions.value.isNotEmpty()) _inMemoryNightActions.value else config.getNightActions()
             val isPlayerLocked = currentNightActions.any { act ->
-                act.targetId == q.playerId && act.targetId != "skip" && (
+                // An inherited mafia shot is a plain Kill; it must never lock its target's ability.
+                !act.isInherited && act.targetId == q.playerId && act.targetId != "skip" && (
                     act.roleId in listOf("illusionist", "matador", "wizard") ||
                     act.action.lowercase() in listOf("disablecitizenability", "blockability", "block", "disableability", "disable")
                 )
